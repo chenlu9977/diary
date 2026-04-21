@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>個人生活足跡系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+    <style>
+        :root {
+            --mucha-gold: #c5a059;
+            --mucha-bg: #fdfaf1;
+        }
+        body { background-color: var(--mucha-bg); font-family: "Microsoft JhengHei", sans-serif; }
+        .fc-event { cursor: pointer; border: none !important; padding: 2px 4px; }
+        .event-finance { background-color: #ef4444 !important; } /* 消費：紅色 */
+        .event-culture { background-color: #10b981 !important; } /* 作品：綠色 */
+        /* 稍微加入你喜歡的藝術裝飾感 */
+        .calendar-card {
+            border: 2px solid var(--mucha-gold);
+            box-shadow: 0 10px 25px -5px rgba(197, 160, 89, 0.2);
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-800">生活足跡日曆</h1>
+                <p class="text-gray-500">財務追蹤 x 影視閱讀紀錄</p>
+            </div>
+            <div class="space-x-2">
+                <button onclick="openRecordModal()" class="bg-amber-600 text-white px-4 py-2 rounded-lg hover:bg-amber-700 transition">＋ 新增紀錄</button>
+                <button onclick="exportData()" class="border border-amber-600 text-amber-600 px-4 py-2 rounded-lg hover:bg-amber-50">備份資料</button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
+            <div class="lg:col-span-1 space-y-6">
+                <div class="bg-white p-6 rounded-2xl calendar-card">
+                    <h3 class="font-bold text-lg mb-4 text-amber-900 border-b pb-2">本月統計</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <p class="text-sm text-gray-500">總支出</p>
+                            <p class="text-2xl font-bold text-red-500">$ <span id="stat-finance">0</span></p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-500">閱讀/電影數</p>
+                            <p class="text-2xl font-bold text-green-600"><span id="stat-culture">0</span> 部</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-3 bg-white p-6 rounded-2xl calendar-card">
+                <div id="calendar"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const calendarEl = document.getElementById('calendar');
+            const calendar = new FullCalendar.Calendar(calendarEl, {
+                initialView: 'dayGridMonth',
+                locale: 'zh-tw',
+                headerToolbar: {
+                    left: 'prev,next today',
+                    center: 'title',
+                    right: 'dayGridMonth,timeGridWeek'
+                },
+                // 這裡模擬從資料庫讀取的資料
+                events: [
+                    { title: '💰 $1,250 (全聯)', start: '2026-04-20', className: 'event-finance' },
+                    { title: '🎬 奧本海默 (5★)', start: '2026-04-20', className: 'event-culture' },
+                    { title: '📖 藝術的故事 (4.5★)', start: '2026-04-18', className: 'event-culture' }
+                ],
+                eventClick: function(info) {
+                    alert('詳細資訊: ' + info.event.title);
+                }
+            });
+            calendar.render();
+            updateStats();
+        });
+
+        function updateStats() {
+            // 未來這裡會接實際資料運算
+            document.getElementById('stat-finance').innerText = '1,250';
+            document.getElementById('stat-culture').innerText = '2';
+        }
+    </script>
+</body>
+</html>
