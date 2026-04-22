@@ -3,51 +3,70 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>個人生活足跡系統</title>
+    <title>Life Tracker Pro - 藝術生活足跡系統</title>
+    
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    
     <style>
-        :root {
-            --mucha-gold: #c5a059;
-            --mucha-bg: #fdfaf1;
-        }
+        :root { --mucha-gold: #c5a059; --mucha-bg: #fdfaf1; }
         body { background-color: var(--mucha-bg); font-family: "Microsoft JhengHei", sans-serif; }
-        .fc-event { cursor: pointer; border: none !important; padding: 2px 4px; }
-        .event-finance { background-color: #ef4444 !important; } /* 消費：紅色 */
-        .event-culture { background-color: #10b981 !important; } /* 作品：綠色 */
-        /* 稍微加入你喜歡的藝術裝飾感 */
-        .calendar-card {
-            border: 2px solid var(--mucha-gold);
-            box-shadow: 0 10px 25px -5px rgba(197, 160, 89, 0.2);
-        }
+        
+        .event-finance { background-color: #ef4444 !important; border: none !important; }
+        .event-culture { background-color: #10b981 !important; border: none !important; }
+        .event-diary { background-color: #8b5cf6 !important; border: none !important; }
+        
+        .calendar-card { border: 2px solid var(--mucha-gold); box-shadow: 0 10px 25px -5px rgba(197, 160, 89, 0.2); }
+        .fc-event { cursor: pointer; padding: 2px 4px; border-radius: 4px; font-size: 0.85em; overflow: hidden; }
+        .fc-toolbar-title { color: #854d0e; font-weight: bold; }
+        .fc-daygrid-day:hover { background-color: #f0ede4; cursor: pointer; }
+
+        .mood-item { filter: grayscale(100%); transition: all 0.2s ease; cursor: pointer; }
+        input[name="mood"]:checked + .mood-item { filter: grayscale(0%); transform: scale(1.3); }
     </style>
 </head>
 <body class="p-4 md:p-8">
 
     <div class="max-w-6xl mx-auto">
-        <header class="flex justify-between items-center mb-8">
+        <header class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 border-b border-amber-200 pb-4">
             <div>
                 <h1 class="text-3xl font-bold text-gray-800">生活足跡日曆</h1>
-                <p class="text-gray-500">財務追蹤 x 影視閱讀紀錄</p>
+                <p class="text-gray-500 text-sm">雙向自動去重 | 國泰 PDF | 發票載具整合</p>
             </div>
-            <div class="space-x-2">
-                <button onclick="openRecordModal()" class="bg-amber-600 text-white px-4 py-2 rounded-lg hover:bg-amber-700 transition">＋ 新增紀錄</button>
-                <button onclick="exportData()" class="border border-amber-600 text-amber-600 px-4 py-2 rounded-lg hover:bg-amber-50">備份資料</button>
+            <div class="flex flex-wrap gap-2 justify-center">
+                <label class="cursor-pointer bg-amber-600 text-white px-4 py-2 rounded-lg hover:bg-amber-700 shadow-md transition text-sm">
+                    匯入國泰 PDF
+                    <input type="file" id="pdf-upload" accept=".pdf" class="hidden" onchange="handlePDFUpload(event)">
+                </label>
+                <label class="cursor-pointer bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 shadow-md transition text-sm">
+                    匯入發票 CSV
+                    <input type="file" id="csv-upload" accept=".csv" class="hidden" onchange="handleCSVUpload(event)">
+                </label>
+                <button onclick="backupData()" class="bg-white border border-amber-600 text-amber-600 px-4 py-2 rounded-lg hover:bg-amber-50 text-sm">備份</button>
+                <label for="restore-upload" class="cursor-pointer bg-white border border-gray-400 text-gray-600 px-4 py-2 rounded-lg hover:bg-gray-50 text-sm">還原</label>
+                <input type="file" id="restore-upload" onchange="restoreData(event)" accept=".json" class="hidden">
             </div>
         </header>
 
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
             <div class="lg:col-span-1 space-y-6">
                 <div class="bg-white p-6 rounded-2xl calendar-card">
-                    <h3 class="font-bold text-lg mb-4 text-amber-900 border-b pb-2">本月統計</h3>
+                    <h3 class="font-bold text-lg mb-4 text-amber-900 border-b pb-2">
+                        <span id="display-month" class="text-amber-600">本月</span> 統計
+                    </h3>
                     <div class="space-y-4">
                         <div>
-                            <p class="text-sm text-gray-500">總支出</p>
+                            <p class="text-sm text-gray-500">💰 總支出</p>
                             <p class="text-2xl font-bold text-red-500">$ <span id="stat-finance">0</span></p>
                         </div>
                         <div>
-                            <p class="text-sm text-gray-500">閱讀/電影數</p>
+                            <p class="text-sm text-gray-500">🎬 藝文作品</p>
                             <p class="text-2xl font-bold text-green-600"><span id="stat-culture">0</span> 部</p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-500">📔 日記天數</p>
+                            <p class="text-2xl font-bold text-purple-600"><span id="stat-diary">0</span> 天</p>
                         </div>
                     </div>
                 </div>
@@ -59,35 +78,209 @@
         </div>
     </div>
 
+    <div id="recordModal" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl border-2 border-amber-600 overflow-y-auto max-h-[90vh]">
+            <div class="flex mb-6 bg-gray-100 rounded-lg p-1">
+                <button onclick="switchType('finance')" id="tab-finance" class="flex-1 py-2 rounded-md bg-white shadow text-amber-900 font-bold">💰 消費</button>
+                <button onclick="switchType('culture')" id="tab-culture" class="flex-1 py-2 rounded-md text-gray-500">🎨 作品</button>
+                <button onclick="switchType('diary')" id="tab-diary" class="flex-1 py-2 rounded-md text-gray-500">📔 日記</button>
+            </div>
+            <form id="recordForm" class="space-y-4">
+                <input type="hidden" id="entryType" value="finance">
+                <input type="date" id="recordDate" class="w-full border p-2 rounded-md" required>
+                <div id="financeFields" class="space-y-4">
+                    <input type="text" id="financeTitle" placeholder="項目說明" class="w-full border p-2 rounded-md">
+                    <input type="number" id="financeAmount" placeholder="金額" class="w-full border p-2 rounded-md">
+                </div>
+                <div id="cultureFields" class="hidden space-y-4">
+                    <input type="text" id="cultureTitle" placeholder="名稱" class="w-full border p-2 rounded-md">
+                    <select id="cultureType" class="w-full border p-2 rounded-md"><option value="🎬 電影">🎬 電影</option><option value="📖 書籍">📖 書籍</option><option value="🖼️ 展覽">🖼️ 展覽</option></select>
+                </div>
+                <div id="diaryFields" class="hidden space-y-4">
+                    <div class="flex justify-around py-4 bg-gray-50 rounded-xl border">
+                        <label><input type="radio" name="mood" value="😊" class="hidden" checked><span class="text-4xl mood-item block">😊</span></label>
+                        <label><input type="radio" name="mood" value="😐" class="hidden"><span class="text-4xl mood-item block">😐</span></label>
+                        <label><input type="radio" name="mood" value="😢" class="hidden"><span class="text-4xl mood-item block">😢</span></label>
+                    </div>
+                    <textarea id="diaryContent" maxlength="200" rows="3" placeholder="今天過得如何？" class="w-full border p-2 rounded-md"></textarea>
+                </div>
+                <div class="flex justify-end space-x-3 pt-4 border-t">
+                    <button type="button" onclick="closeRecordModal()" class="text-gray-400">取消</button>
+                    <button type="submit" class="bg-amber-600 text-white px-6 py-2 rounded-lg font-bold">確認儲存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script>
+        let calendar;
+        const STORAGE_KEY = 'life_tracker_final_pro_v3';
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
         document.addEventListener('DOMContentLoaded', function() {
-            const calendarEl = document.getElementById('calendar');
-            const calendar = new FullCalendar.Calendar(calendarEl, {
+            calendar = new FullCalendar.Calendar(document.getElementById('calendar'), {
                 initialView: 'dayGridMonth',
                 locale: 'zh-tw',
-                headerToolbar: {
-                    left: 'prev,next today',
-                    center: 'title',
-                    right: 'dayGridMonth,timeGridWeek'
-                },
-                // 這裡模擬從資料庫讀取的資料
-                events: [
-                    { title: '💰 $1,250 (全聯)', start: '2026-04-20', className: 'event-finance' },
-                    { title: '🎬 奧本海默 (5★)', start: '2026-04-20', className: 'event-culture' },
-                    { title: '📖 藝術的故事 (4.5★)', start: '2026-04-18', className: 'event-culture' }
-                ],
-                eventClick: function(info) {
-                    alert('詳細資訊: ' + info.event.title);
+                headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth' },
+                events: JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'),
+                datesSet: () => updateStats(),
+                dateClick: (info) => openRecordModal(info.dateStr),
+                eventClick: (info) => {
+                    if(confirm(`刪除「${info.event.title}」？`)) {
+                        info.event.remove(); saveEvents(); updateStats();
+                    }
                 }
             });
             calendar.render();
-            updateStats();
         });
 
         function updateStats() {
-            // 未來這裡會接實際資料運算
-            document.getElementById('stat-finance').innerText = '1,250';
-            document.getElementById('stat-culture').innerText = '2';
+            if (!calendar) return;
+            const viewDate = calendar.getDate();
+            const yearMonth = viewDate.getFullYear() + "-" + String(viewDate.getMonth() + 1).padStart(2, '0');
+            document.getElementById('display-month').innerText = yearMonth;
+            let sumF = 0, countC = 0, countD = 0;
+            calendar.getEvents().forEach(e => {
+                if (e.startStr.startsWith(yearMonth)) {
+                    if (e.classNames.includes('event-finance')) sumF += (e.extendedProps.amount || 0);
+                    if (e.classNames.includes('event-culture')) countC++;
+                    if (e.classNames.includes('event-diary')) countD++;
+                }
+            });
+            document.getElementById('stat-finance').innerText = sumF.toLocaleString();
+            document.getElementById('stat-culture').innerText = countC;
+            document.getElementById('stat-diary').innerText = countD;
+        }
+
+        function saveEvents() {
+            const data = calendar.getEvents().map(e => ({
+                id: e.id, title: e.title, start: e.startStr, className: e.classNames[0],
+                description: e.extendedProps.description || '', extendedProps: e.extendedProps
+            }));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        }
+
+        // --- 核心：雙向去重匯入邏輯 ---
+
+        // 檢查是否重複的通用函式
+        function checkDuplicate(date, amount) {
+            return calendar.getEvents().some(ev => 
+                ev.startStr === date && 
+                ev.title.includes(`$${amount.toLocaleString()}`)
+            );
+        }
+
+        // 信用卡匯入 (加入去重)
+        async function handlePDFUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async function() {
+                const typedarray = new Uint8Array(this.result);
+                try {
+                    const loadingTask = pdfjsLib.getDocument({ data: typedarray });
+                    loadingTask.onPassword = (cb) => { const pw = prompt("密碼:"); if (pw) cb(pw); };
+                    const pdf = await loadingTask.promise;
+                    let fullText = "";
+                    for (let i = 1; i <= pdf.numPages; i++) {
+                        const page = await pdf.getPage(i);
+                        const content = await page.getTextContent();
+                        fullText += content.items.map(item => item.str).join("   ") + "\n";
+                    }
+                    const year = new Date().getFullYear();
+                    const pattern = /(\d{2}\/\d{2})\s+\d{2}\/\d{2}\s+(.*?)\s+([\d,]{1,9})(?:\s+|$)/g;
+                    let match, count = 0, merged = 0;
+                    while ((match = pattern.exec(fullText)) !== null) {
+                        const [_, date, title, amtStr] = match;
+                        const amount = parseFloat(amtStr.replace(/,/g, ''));
+                        const fDate = `${year}-${date.replace('/', '-')}`;
+                        
+                        if (amount > 0) {
+                            if (!checkDuplicate(fDate, amount)) {
+                                calendar.addEvent({
+                                    start: fDate,
+                                    title: `💰 $${amount.toLocaleString()} (${title.split('   ')[0].trim()})`,
+                                    className: 'event-finance', extendedProps: { amount: amount, type: 'finance' }
+                                });
+                                count++;
+                            } else { merged++; }
+                        }
+                    }
+                    saveEvents(); updateStats(); alert(`信用卡匯入成功！\n新增：${count} 筆 / 合併重複：${merged} 筆`);
+                } catch (e) { alert("讀取失敗"); }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // 發票匯入 (維持去重)
+        function handleCSVUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const lines = e.target.result.split(/\r?\n/);
+                let count = 0, merged = 0;
+                lines.forEach((line, idx) => {
+                    if (idx === 0 || !line.trim()) return;
+                    const cols = line.split(',');
+                    if (cols.length < 8) return;
+                    let rawDate = cols[1].trim();
+                    let fDate = rawDate.length === 8 ? `${rawDate.substring(0,4)}-${rawDate.substring(4,6)}-${rawDate.substring(6,8)}` : "";
+                    let amt = parseFloat(cols[3].replace(/"/g, '').trim());
+                    let name = cols[7].replace(/"/g, '').trim();
+
+                    if (fDate && !isNaN(amt) && amt > 0) {
+                        if (!checkDuplicate(fDate, amt)) {
+                            calendar.addEvent({
+                                start: fDate, title: `🧾 $${amt.toLocaleString()} (${name})`,
+                                className: 'event-finance', extendedProps: { amount: amt, type: 'finance' }
+                            });
+                            count++;
+                        } else { merged++; }
+                    }
+                });
+                saveEvents(); updateStats(); alert(`發票匯入成功！\n新增：${count} 筆 / 合併重複：${merged} 筆`);
+            };
+            reader.readAsText(file, "UTF-8");
+        }
+
+        // UI 輔助函式
+        function openRecordModal(dateStr) { document.getElementById('recordModal').classList.remove('hidden'); document.getElementById('recordDate').value = dateStr; }
+        function closeRecordModal() { document.getElementById('recordModal').classList.add('hidden'); }
+        function switchType(type) {
+            document.getElementById('entryType').value = type;
+            ['finance', 'culture', 'diary'].forEach(t => {
+                document.getElementById(`${t}Fields`).classList.toggle('hidden', t !== type);
+                document.getElementById(`tab-${t}`).className = t === type ? 'flex-1 py-2 rounded-md bg-white shadow text-amber-900 font-bold' : 'flex-1 py-2 rounded-md text-gray-500';
+            });
+        }
+        document.getElementById('recordForm').onsubmit = function(e) {
+            e.preventDefault();
+            const type = document.getElementById('entryType').value, date = document.getElementById('recordDate').value;
+            let newE = { id: Date.now().toString(), start: date };
+            if (type === 'finance') {
+                const amt = parseFloat(document.getElementById('financeAmount').value || 0);
+                newE.title = `💰 $${amt.toLocaleString()} (${document.getElementById('financeTitle').value || '消費'})`;
+                newE.className = 'event-finance'; newE.extendedProps = { amount: amt, type: 'finance' };
+            } else if (type === 'culture') {
+                newE.title = `${document.getElementById('cultureType').value} 作品`;
+                newE.className = 'event-culture'; newE.extendedProps = { type: 'culture' };
+            } else {
+                newE.title = `${document.querySelector('input[name="mood"]:checked').value} 日記`;
+                newE.description = document.getElementById('diaryContent').value;
+                newE.className = 'event-diary'; newE.extendedProps = { type: 'diary' };
+            }
+            calendar.addEvent(newE); saveEvents(); updateStats(); closeRecordModal();
+        };
+
+        function backupData() {
+            const blob = new Blob([localStorage.getItem(STORAGE_KEY)], { type: 'application/json' });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); 
+            a.download = `life_backup_${new Date().toISOString().slice(0,10)}.json`; a.click();
+        }
+        function restoreData(event) {
+            const r = new FileReader(); r.onload = (e) => { localStorage.setItem(STORAGE_KEY, e.target.result); location.reload(); };
+            r.readAsText(event.target.files[0]);
         }
     </script>
 </body>
